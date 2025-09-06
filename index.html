@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socket.IO chat</title>
+    <link rel="styleSheet" href="index.css">
+</head>
+<body>
+    <ul id = "messages"></ul>
+    <form id = "form" action = "">
+        <input id = "input" autocomplete="off" />
+        <button>Send</button>
+        <button id = "connection_btn">Disconnect</button>
+    </form>
+    <script src = "/socket.io/socket.io.js"></script>
+    <script>
+        // let lastMessageId = 0;
+
+        // // Pass last seen message ID when reconnecting
+        // const socket = io({
+        // auth: {
+        //     lastMessageId
+        // }
+        // });
+        
+        //exactly once 
+        let counter = 0;
+
+        const socket = io({
+            auth:{
+                serverOffset: 0
+            },
+            //enable retries
+            ackTimeout: 10000,
+            retries: 3,
+        });
+
+        //use javascript to access the html components
+        const form = document.getElementById('form');
+        const input = document.getElementById('input');
+        const messages = document.getElementById('messages');
+        const connection_btn = document.getElementById('connection_btn');
+
+        form.addEventListener('submit', (event)=> {
+            //event.preventDefault() stops the default browser action for an event, Handel event according to own logic.
+            event.preventDefault();
+            if(input.value){
+                //compute a unique offset
+                const clientOffset = `${socket.id}-${counter++}`;
+                //send message to server by emit() method
+                socket.emit('chat message',input.value,clientOffset);
+                input.value = '';
+            }
+        });
+
+        socket.on('chat message',(msg,serverOffset) => {
+            const item = document.createElement('li');
+            item.textContent = msg;
+            messages.appendChild(item);
+            window.scrollTo(0,document.body.scrollHeight);
+            socket.auth.serverOffset = serverOffset;
+        });
+
+        connection_btn.addEventListener('click',(event) =>{
+            event.preventDefault();
+            if(socket.connected){
+                connection_btn.innerText = 'Connect';
+                socket.disconnect();
+            }
+            else{
+                connection_btn.innerText = 'Disconnect';
+                socket.connect();
+            }
+        });
+    </script>
+</body>
+</html>
